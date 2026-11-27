@@ -1,0 +1,6 @@
+{
+  "name": "MUSA APPARTE",
+  "description": "Plateforme web professionnelle de gestion d'hôtels, résidences meublées et appartements de prestige avec site vitrine et back-office complet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
