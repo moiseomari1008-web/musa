@@ -8,6 +8,7 @@ import {
   auditLogs,
   cashRegisters,
   clients,
+  customFieldOptions,
   employees,
   encryptedBackups,
   exchangeRateHistory,
@@ -168,6 +169,42 @@ adminRouter.get('/me', async (req: AuthRequest, res) => {
   } catch (error) {
     console.error('GET /admin/me failed:', error);
     res.status(500).json({ error: 'Erreur de profil utilisateur.' });
+  }
+});
+
+// Options dynamiques saisissables pour tous les sélecteurs de l'application
+adminRouter.post('/options', async (req: AuthRequest, res) => {
+  try {
+    const fieldKey = String(req.body?.fieldKey || '').trim().slice(0, 80);
+    const label = String(req.body?.label || '').trim().slice(0, 140);
+    const value = String(req.body?.value || label).trim().slice(0, 140);
+    if (!fieldKey || !label) {
+      return res.status(400).json({ error: 'Clé de champ et libellé requis.' });
+    }
+
+    const existing = await db
+      .select()
+      .from(customFieldOptions)
+      .where(eq(customFieldOptions.fieldKey, fieldKey));
+    const dup = existing.find(
+      (opt) =>
+        opt.label.toLowerCase() === label.toLowerCase() ||
+        opt.value.toLowerCase() === value.toLowerCase()
+    );
+    if (dup) {
+      return res.json({ option: dup });
+    }
+
+    const [created] = await db
+      .insert(customFieldOptions)
+      .values({ fieldKey, label, value })
+      .returning();
+
+    await logAudit(req, 'CREATE_FIELD_OPTION', 'custom_field_options', created.id, `${fieldKey} : ${label}`);
+    res.status(201).json({ option: created });
+  } catch (error) {
+    console.error('POST /admin/options failed:', error);
+    res.status(500).json({ error: 'Impossible d’enregistrer cette nouvelle option.' });
   }
 });
 
@@ -709,6 +746,9 @@ adminRouter.post('/reservations', requireModule('reservations'), async (req: Aut
       clientId: created.clientId,
       propertyId: created.propertyId,
       clientName: created.guestName,
+      motif: 'Location hébergement / Séjour',
+      staysCount: nights,
+      notes: created.notes || '',
       subtotalUsd: created.subtotalUsd,
       discountUsd: created.discountUsd,
       taxUsd: created.taxUsd,
@@ -861,19 +901,221 @@ adminRouter.put('/clients/:id', requireModule('clients'), async (req: AuthReques
 
 // 7. Facturation, Caisses & Paiements multi-devises (USD / CDF)
 adminRouter.get('/billing', requireModule('billing'), async (_req, res) => {
-  const [invRows, regRows, payRows, settingsRows] = await Promise.all([
+  const [invRows, regRows, payRows, settingsRows, clientRows, unitRows, propRows] = await Promise.all([
     db.select().from(invoices).orderBy(desc(invoices.id)),
     db.select().from(cashRegisters).orderBy(desc(cashRegisters.id)),
     db.select().from(payments).orderBy(desc(payments.id)),
     db.select().from(siteSettings).limit(1),
+    db.select().from(clients).orderBy(desc(clients.id)),
+    db.select().from(units).orderBy(units.id),
+    db.select().from(properties).orderBy(properties.id),
   ]);
   res.json({
     invoices: invRows,
     cashRegisters: regRows,
     payments: payRows,
+    clients: clientRows,
+    units: unitRows,
+    properties: propRows,
     exchangeRateCdf: Number(settingsRows[0]?.exchangeRateCdf ?? 2850),
     settings: settingsRows[0] || null,
   });
+});
+
+adminRouter.post('/invoices', requireModule('billing'), async (req: AuthRequest, res) => {
+  try {
+    const b = req.body || {};
+    const motif = String(b.motif || '').trim();
+    const rawClientName = String(b.clientName || '').trim();
+    const staysCount = Math.max(1, Math.round(Number(b.staysCount || 1)));
+    const unitPriceUsd = Number(b.unitPriceUsd || 0);
+    const discountUsd = Math.max(0, Number(b.discountUsd || 0));
+    const applyTax = b.applyTax !== false;
+
+    if (!motif) {
+      return res.status(400).json({ error: 'Veuillez indiquer le motif de la facturation.' });
+    }
+    if (!rawClientName && !b.clientId) {
+      return res.status(400).json({ error: 'Veuillez renseigner le nom du client.' });
+    }
+    if (!Number.isFinite(unitPriceUsd) || unitPriceUsd <= 0) {
+      return res.status(400).json({ error: 'Le tarif unitaire doit être supérieur à 0.' });
+    }
+
+    const [settings] = await db.select().from(siteSettings).limit(1);
+    const rate = Number(settings?.exchangeRateCdf ?? 2850);
+    const taxRatePct = Number(settings?.taxRatePct ?? 16);
+    const year = new Date().getFullYear();
+    const invPrefix = `${settings?.invoicePrefix || 'FAC-MUSA-'}${year}-`;
+
+    let propertyId = Number(b.propertyId || 1);
+    let unitLabel = String(b.unitLabel || '').trim();
+    if (b.unitId) {
+      const [unit] = await db.select().from(units).where(eq(units.id, Number(b.unitId)));
+      if (unit) {
+        propertyId = unit.propertyId;
+        if (!unitLabel) unitLabel = `${unit.code} · ${unit.name}`;
+      }
+    }
+
+    // Résolution ou création du client dans la base CRM
+    let clientRecord = null as typeof clients.$inferSelect | null;
+    if (b.clientId) {
+      const [found] = await db.select().from(clients).where(eq(clients.id, Number(b.clientId)));
+      if (found) clientRecord = found;
+    }
+    const clientName = rawClientName || clientRecord?.fullName || 'Client Comptoir';
+    if (!clientRecord) {
+      const allClients = await db.select().from(clients);
+      const matched = allClients.find(
+        (c) => c.fullName.trim().toLowerCase() === clientName.toLowerCase()
+      );
+      if (matched) {
+        clientRecord = matched;
+      } else {
+        const safeEmail = String(b.clientEmail || '').trim().toLowerCase() || `client.${Date.now()}@musa-apparte.local`;
+        const safePhone = String(b.clientPhone || '').trim() || '+243 000 000 000';
+        const [createdClient] = await db
+          .insert(clients)
+          .values({
+            fullName: clientName,
+            phone: safePhone,
+            whatsapp: safePhone.replace(/[^\d]/g, '') || '243000000000',
+            email: safeEmail,
+            classification: 'standard',
+            staysCount,
+            totalSpentUsd: '0.00',
+            notes: `Client créé lors de la facturation directe (${motif}).`,
+          })
+          .returning();
+        clientRecord = createdClient;
+      }
+    } else {
+      const [updatedClient] = await db
+        .update(clients)
+        .set({ staysCount: clientRecord.staysCount + staysCount })
+        .where(eq(clients.id, clientRecord.id))
+        .returning();
+      if (updatedClient) clientRecord = updatedClient;
+    }
+
+    const subtotalUsd = unitPriceUsd * staysCount;
+    const taxableBase = Math.max(0, subtotalUsd - discountUsd);
+    const taxUsd = applyTax ? (taxableBase * taxRatePct) / 100 : 0;
+    const totalUsd = taxableBase + taxUsd;
+
+    const existingInvNums = await db.select({ invoiceNumber: invoices.invoiceNumber }).from(invoices);
+    const invoiceNumber = computeNextPrefixedCode(
+      existingInvNums.map((i) => i.invoiceNumber),
+      invPrefix,
+      4,
+      0
+    );
+
+    const designation = unitLabel
+      ? `${motif} — ${unitLabel} (${staysCount} séjour${staysCount > 1 ? 's' : ''})`
+      : `${motif} (${staysCount} séjour${staysCount > 1 ? 's' : ''})`;
+
+    const items = [
+      {
+        label: designation,
+        qty: staysCount,
+        unitPriceUsd: Number(unitPriceUsd.toFixed(2)),
+        totalUsd: Number(subtotalUsd.toFixed(2)),
+      },
+    ];
+
+    const collectNow = Boolean(b.collectNow);
+    const paidInput = Number(b.paidAmount || 0);
+    const currency = b.currency === 'CDF' ? 'CDF' : 'USD';
+    const paidUsdEquiv =
+      collectNow && Number.isFinite(paidInput) && paidInput > 0
+        ? currency === 'CDF'
+          ? paidInput / rate
+          : paidInput
+        : 0;
+
+    const invStatus =
+      paidUsdEquiv >= totalUsd - 0.01 ? 'payee' : paidUsdEquiv > 0 ? 'partielle' : 'partielle';
+
+    const [createdInvoice] = await db
+      .insert(invoices)
+      .values({
+        invoiceNumber,
+        reservationId: null,
+        clientId: clientRecord.id,
+        propertyId,
+        clientName,
+        motif,
+        staysCount,
+        notes: String(b.notes || ''),
+        subtotalUsd: subtotalUsd.toFixed(2),
+        discountUsd: discountUsd.toFixed(2),
+        taxUsd: taxUsd.toFixed(2),
+        totalUsd: totalUsd.toFixed(2),
+        paidUsd: paidUsdEquiv.toFixed(2),
+        currency: 'USD',
+        exchangeRate: rate.toFixed(2),
+        status: invStatus,
+        items,
+      })
+      .returning();
+
+    let createdPayment = null;
+    if (collectNow && paidUsdEquiv > 0) {
+      const existingPayRefs = await db.select({ transactionRef: payments.transactionRef }).from(payments);
+      const transactionRef = computeNextPrefixedCode(
+        existingPayRefs.map((p) => p.transactionRef),
+        `TRX-${year}-`,
+        5,
+        0
+      );
+      const [payRow] = await db
+        .insert(payments)
+        .values({
+          transactionRef,
+          invoiceId: createdInvoice.id,
+          reservationId: null,
+          clientId: clientRecord.id,
+          propertyId,
+          cashRegisterId: b.cashRegisterId ? Number(b.cashRegisterId) : null,
+          clientName,
+          amount: paidInput.toFixed(2),
+          currency,
+          amountUsdEquivalent: paidUsdEquiv.toFixed(2),
+          exchangeRate: rate.toFixed(2),
+          method: String(b.method || 'especes'),
+          operationType: 'paiement',
+          status: 'valide',
+          recordedBy: req.appUser!.fullName,
+          notes: `${motif} (${staysCount} séjour${staysCount > 1 ? 's' : ''})`,
+        })
+        .returning();
+      createdPayment = payRow;
+
+      await db
+        .update(clients)
+        .set({ totalSpentUsd: (Number(clientRecord.totalSpentUsd) + paidUsdEquiv).toFixed(2) })
+        .where(eq(clients.id, clientRecord.id));
+    }
+
+    await logAudit(
+      req,
+      'CREATE_DIRECT_INVOICE',
+      'invoices',
+      createdInvoice.id,
+      `Facture directe ${invoiceNumber} (${motif}) pour ${clientName} — ${staysCount} séjour(s) — $${totalUsd.toFixed(2)}`
+    );
+
+    res.status(201).json({
+      invoice: createdInvoice,
+      client: clientRecord,
+      payment: createdPayment,
+    });
+  } catch (error) {
+    console.error('Create direct invoice failed:', error);
+    res.status(500).json({ error: 'Erreur lors de la création de la facture.' });
+  }
 });
 
 adminRouter.post('/cash-registers/open', requireModule('billing'), async (req: AuthRequest, res) => {

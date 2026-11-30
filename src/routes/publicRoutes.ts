@@ -4,6 +4,7 @@ import { db } from '../db/index.ts';
 import {
   auditLogs,
   clients,
+  customFieldOptions,
   invoices,
   mediaAssets,
   notifications,
@@ -111,6 +112,17 @@ publicRouter.get('/bootstrap', async (_req, res) => {
   } catch (error) {
     console.error('Public bootstrap failed:', error);
     res.status(500).json({ error: 'Impossible de charger les données du site.' });
+  }
+});
+
+publicRouter.get('/options', async (_req, res) => {
+  try {
+    await ensureSeedData();
+    const rows = await db.select().from(customFieldOptions).orderBy(customFieldOptions.id);
+    res.json({ options: rows });
+  } catch (error) {
+    console.error('Public options fetch failed:', error);
+    res.status(500).json({ error: 'Impossible de charger les options personnalisées.' });
   }
 });
 
@@ -350,6 +362,9 @@ publicRouter.post('/reservations', async (req, res) => {
         clientId,
         propertyId: unit.propertyId,
         clientName: createdRes.guestName,
+        motif: 'Location hébergement / Séjour',
+        staysCount: nights,
+        notes: notes ? String(notes) : '',
         subtotalUsd: createdRes.subtotalUsd,
         discountUsd: createdRes.discountUsd,
         taxUsd: createdRes.taxUsd,

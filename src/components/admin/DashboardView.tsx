@@ -17,6 +17,7 @@ import {
 import { RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.tsx';
 import type { Property } from '../../types/musa.ts';
+import { ComboSelect } from '../ComboSelect.tsx';
 
 interface DashboardResponse {
   kpis: {
@@ -126,18 +127,19 @@ export function DashboardView() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <select
-            value={propertyId}
-            onChange={(e) => setPropertyId(e.target.value)}
-            className="rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-medium"
-          >
-            <option value="">Tous les établissements</option>
-            {properties.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <div className="w-64">
+            <ComboSelect
+              size="sm"
+              allowCreate={false}
+              ariaLabel="Filtrer par établissement"
+              value={propertyId}
+              options={[
+                { value: '', label: 'Tous les établissements' },
+                ...properties.map((p) => ({ value: String(p.id), label: p.name })),
+              ]}
+              onChange={(val) => setPropertyId(val)}
+            />
+          </div>
           <button
             type="button"
             onClick={() => load()}

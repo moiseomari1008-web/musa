@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Film, Image as ImageIcon, Upload } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.tsx';
+import { ComboSelect } from '../ComboSelect.tsx';
 
 export const MUSA_PRESET_MEDIA = [
   { label: 'Façade Palace & Piscine', url: '/src/assets/images/hero_musa_residence_1795730795673.jpg' },
@@ -152,29 +153,20 @@ export function MediaPickerField({
 
           <div>
             <label className="block text-[11px] text-stone-500 dark:text-zinc-400 mb-1">
-              Ou sélectionner depuis la galerie MUSA
+              Ou sélectionner depuis la galerie MUSA / saisir une URL
             </label>
-            <select
-              aria-label={`Galerie prédéfinie pour ${label}`}
-              value={matchedPreset}
-              onChange={(e) => {
-                const next = e.target.value;
-                if (next !== '__custom__') {
-                  setSelectedName(null);
-                  onChange(next, 'image');
-                }
+            <ComboSelect
+              size="sm"
+              fieldKey="media_preset_custom"
+              ariaLabel={`Galerie prédéfinie pour ${label}`}
+              value={matchedPreset === '__custom__' ? value : matchedPreset}
+              options={MUSA_PRESET_MEDIA.map((m) => ({ value: m.url, label: m.label }))}
+              onChange={(val) => {
+                setSelectedName(null);
+                onChange(val, isVideoMedia(val) ? 'video' : 'image');
               }}
-              className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs"
-            >
-              {matchedPreset === '__custom__' && (
-                <option value="__custom__">Fichier personnalisé importé</option>
-              )}
-              {MUSA_PRESET_MEDIA.map((m) => (
-                <option key={m.url} value={m.url}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+              placeholder="Sélectionner un visuel ou coller une URL..."
+            />
           </div>
 
           <p className="text-[11px] text-stone-500 dark:text-zinc-400">

@@ -8,6 +8,9 @@ const OFFICIAL_LOGO_FALLBACK = '/src/assets/images/musa_apparte_logo_17957307934
 export interface PrintableInvoiceData {
   invoiceNumber: string;
   clientName: string;
+  motif?: string | null;
+  staysCount?: number | null;
+  notes?: string | null;
   createdAt: string;
   subtotalUsd: string;
   discountUsd: string;
@@ -116,9 +119,19 @@ export function PrintableInvoiceSheet({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 text-sm bg-stone-50 rounded-lg p-4 border border-stone-200">
-        <div>
+        <div className="space-y-0.5">
           <p className="text-xs text-stone-500">Facturé à</p>
           <p className="font-semibold text-stone-900">{invoice.clientName}</p>
+          {invoice.motif && (
+            <p className="text-xs text-stone-700">
+              Motif : <span className="font-medium">{invoice.motif}</span>
+            </p>
+          )}
+          {invoice.staysCount ? (
+            <p className="text-xs text-stone-600">
+              Nombre de séjours : <span className="font-mono-num font-semibold">{invoice.staysCount}</span>
+            </p>
+          ) : null}
         </div>
         <div className="text-left sm:text-right">
           <p className="text-xs text-stone-500">Taux appliqué</p>

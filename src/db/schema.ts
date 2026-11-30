@@ -229,6 +229,9 @@ export const invoices = pgTable('invoices', {
   currency: text('currency').notNull().default('USD'),
   exchangeRate: numeric('exchange_rate', { precision: 12, scale: 2 }).notNull().default('2850.00'),
   status: text('status').notNull().default('partielle'), // brouillon | partielle | payee | annulee | remboursee
+  motif: text('motif').notNull().default('Location hébergement / Séjour'),
+  staysCount: integer('stays_count').notNull().default(1),
+  notes: text('notes').default(''),
   items: jsonb('items')
     .$type<Array<{ label: string; qty: number; unitPriceUsd: number; totalUsd: number }>>()
     .notNull()
@@ -504,6 +507,15 @@ export const mediaAssets = pgTable('media_assets', {
   sizeBytes: integer('size_bytes').notNull().default(0),
   dataBase64: text('data_base64').notNull(),
   uploadedBy: text('uploaded_by').notNull().default('admin'),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+// 15. Options personnalisées saisies par les utilisateurs pour les listes déroulantes
+export const customFieldOptions = pgTable('custom_field_options', {
+  id: serial('id').primaryKey(),
+  fieldKey: text('field_key').notNull(),
+  label: text('label').notNull(),
+  value: text('value').notNull(),
   createdAt: timestamp('created_at').defaultNow(),
 });
 

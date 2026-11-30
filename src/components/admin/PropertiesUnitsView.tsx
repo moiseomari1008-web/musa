@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext.tsx';
 import type { Property, Unit } from '../../types/musa.ts';
 import { MediaPickerField } from './MediaPickerField.tsx';
 import { computeNextUnitCode } from '../../lib/codeGenerator.ts';
+import { ComboSelect } from '../ComboSelect.tsx';
 
 export function PropertiesUnitsView({ mode }: { mode: 'properties' | 'units' }) {
   const { apiFetch } = useAuth();
@@ -367,20 +368,22 @@ export function PropertiesUnitsView({ mode }: { mode: 'properties' | 'units' }) 
                     ${Number(u.priceNightUsd).toFixed(0)} / ${Number(u.priceWeekUsd).toFixed(0)} / $
                     {Number(u.priceMonthUsd).toFixed(0)}
                   </td>
-                  <td className="px-4 py-3 space-y-1">
-                    <select
-                      aria-label={`Statut de ${u.name}`}
+                  <td className="px-4 py-3 space-y-1 w-48">
+                    <ComboSelect
+                      size="sm"
+                      fieldKey="unit_status"
+                      ariaLabel={`Statut de ${u.name}`}
                       value={u.status}
-                      onChange={(e) => handleStatusChange(u, e.target.value as Unit['status'])}
-                      className="rounded-md border border-stone-300 dark:border-zinc-700 bg-transparent px-2 py-1 text-xs"
-                    >
-                      <option value="disponible">Disponible</option>
-                      <option value="occupe">Occupé</option>
-                      <option value="reserve">Réservé</option>
-                      <option value="en_nettoyage">En nettoyage</option>
-                      <option value="en_maintenance">En maintenance</option>
-                      <option value="indisponible">Indisponible</option>
-                    </select>
+                      onChange={(val) => handleStatusChange(u, val as Unit['status'])}
+                      options={[
+                        { value: 'disponible', label: 'Disponible' },
+                        { value: 'occupe', label: 'Occupé' },
+                        { value: 'reserve', label: 'Réservé' },
+                        { value: 'en_nettoyage', label: 'En nettoyage' },
+                        { value: 'en_maintenance', label: 'En maintenance' },
+                        { value: 'indisponible', label: 'Indisponible' },
+                      ]}
+                    />
                     <div className="text-[11px] text-stone-500">
                       {u.isPublished ? 'Publié sur le site' : 'Retiré du site'}
                     </div>
@@ -473,15 +476,16 @@ export function PropertiesUnitsView({ mode }: { mode: 'properties' | 'units' }) 
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">
                   Type d’établissement
                 </label>
-                <select
+                <ComboSelect
+                  fieldKey="property_type"
                   value={propForm.type}
-                  onChange={(e) => setPropForm({ ...propForm, type: e.target.value })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  <option value="hotel">Hôtel</option>
-                  <option value="residence">Résidence meublée</option>
-                  <option value="appartement_immeuble">Immeuble d’appartements</option>
-                </select>
+                  onChange={(val) => setPropForm({ ...propForm, type: val })}
+                  options={[
+                    { value: 'hotel', label: 'Hôtel' },
+                    { value: 'residence', label: 'Résidence meublée' },
+                    { value: 'appartement_immeuble', label: 'Immeuble d’appartements' },
+                  ]}
+                />
               </div>
               <div>
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">Ville</label>
@@ -594,44 +598,39 @@ export function PropertiesUnitsView({ mode }: { mode: 'properties' | 'units' }) 
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">
                   Établissement de rattachement
                 </label>
-                <select
-                  value={unitForm.propertyId}
-                  onChange={(e) => setUnitForm({ ...unitForm, propertyId: Number(e.target.value) })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  {properties.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                <ComboSelect
+                  allowCreate={false}
+                  value={String(unitForm.propertyId)}
+                  options={properties.map((p) => ({ value: String(p.id), label: p.name }))}
+                  onChange={(val) => setUnitForm({ ...unitForm, propertyId: Number(val) || 1 })}
+                />
               </div>
               <div>
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">
                   Type d’hébergement
                 </label>
-                <select
+                <ComboSelect
+                  fieldKey="unit_kind"
                   value={unitForm.unitKind}
-                  onChange={(e) => {
-                    const nextKind = e.target.value;
+                  onChange={(val) => {
                     setUnitForm((prev) => ({
                       ...prev,
-                      unitKind: nextKind,
+                      unitKind: val,
                       code: !editingUnitId
                         ? computeNextUnitCode(
                             units.map((u) => u.code),
-                            nextKind
+                            val
                           )
                         : prev.code,
                     }));
                   }}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  <option value="chambre">Chambre</option>
-                  <option value="suite">Suite</option>
-                  <option value="appartement">Appartement</option>
-                  <option value="penthouse">Penthouse</option>
-                </select>
+                  options={[
+                    { value: 'chambre', label: 'Chambre' },
+                    { value: 'suite', label: 'Suite' },
+                    { value: 'appartement', label: 'Appartement' },
+                    { value: 'penthouse', label: 'Penthouse' },
+                  ]}
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">

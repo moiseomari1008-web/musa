@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Plus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.tsx';
 import type {
@@ -15,6 +15,7 @@ import type {
   StockItem,
   Unit,
 } from '../../types/musa.ts';
+import { ComboSelect } from '../ComboSelect.tsx';
 
 type OperationsModule = 'housekeeping' | 'maintenance' | 'restaurant' | 'stocks' | 'hr';
 
@@ -104,6 +105,41 @@ export function OperationsView({ module }: { module: OperationsModule }) {
     load();
   }, [module]);
 
+  const unitOptions = useMemo(
+    () => units.map((u) => ({ value: String(u.id), label: `${u.code} · ${u.name}` })),
+    [units]
+  );
+
+  const restItemOptions = useMemo(
+    () =>
+      restData.items.map((it) => ({
+        value: String(it.id),
+        label: `${it.name} ($${it.priceUsd})`,
+        sublabel: it.category,
+      })),
+    [restData.items]
+  );
+
+  const activeStayOptions = useMemo(
+    () => [
+      { value: '', label: 'Addition directe restaurant' },
+      ...reservations
+        .filter((r) => r.status === 'check_in' || r.status === 'confirmee')
+        .map((r) => ({ value: String(r.id), label: `${r.reference} — ${r.guestName}` })),
+    ],
+    [reservations]
+  );
+
+  const stockItemOptions = useMemo(
+    () =>
+      stockData.items.map((it) => ({
+        value: String(it.id),
+        label: `${it.name} (Stock: ${it.quantity})`,
+        sublabel: `${it.sku} · ${it.category}`,
+      })),
+    [stockData.items]
+  );
+
   return (
     <div className="space-y-6">
       <div>
@@ -139,17 +175,14 @@ export function OperationsView({ module }: { module: OperationsModule }) {
           >
             <div>
               <label className="block text-stone-500 mb-1">Chambre / Appart</label>
-              <select
-                value={taskForm.unitId}
-                onChange={(e) => setTaskForm({ ...taskForm, unitId: Number(e.target.value) })}
-                className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-2"
-              >
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.code} · {u.name}
-                  </option>
-                ))}
-              </select>
+              <ComboSelect
+                size="sm"
+                allowCreate={false}
+                value={String(taskForm.unitId)}
+                options={unitOptions}
+                onChange={(val) => setTaskForm({ ...taskForm, unitId: Number(val) || 1 })}
+                placeholder="Choisir une unité..."
+              />
             </div>
             <div>
               <label className="block text-stone-500 mb-1">Agent assigné</label>
@@ -163,15 +196,17 @@ export function OperationsView({ module }: { module: OperationsModule }) {
             </div>
             <div>
               <label className="block text-stone-500 mb-1">Type</label>
-              <select
+              <ComboSelect
+                size="sm"
+                fieldKey="housekeeping_task_type"
                 value={taskForm.taskType}
-                onChange={(e) => setTaskForm({ ...taskForm, taskType: e.target.value })}
-                className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-2"
-              >
-                <option value="nettoyage_quotidien">Nettoyage quotidien</option>
-                <option value="nettoyage_depart">Nettoyage départ</option>
-                <option value="controle_qualite">Contrôle qualité</option>
-              </select>
+                onChange={(val) => setTaskForm({ ...taskForm, taskType: val })}
+                options={[
+                  { value: 'nettoyage_quotidien', label: 'Nettoyage quotidien' },
+                  { value: 'nettoyage_depart', label: 'Nettoyage départ' },
+                  { value: 'controle_qualite', label: 'Contrôle qualité' },
+                ]}
+              />
             </div>
             <div>
               <label className="block text-stone-500 mb-1">Observations / Objets oubliés</label>
@@ -206,25 +241,27 @@ export function OperationsView({ module }: { module: OperationsModule }) {
                     </td>
                     <td className="px-4 py-3">{t.assignedTo}</td>
                     <td className="px-4 py-3">{t.scheduledDate} · {t.taskType.replace('_', ' ')}</td>
-                    <td className="px-4 py-3">
-                      <select
-                        aria-label="Statut du ménage"
+                    <td className="px-4 py-3 w-52">
+                      <ComboSelect
+                        size="sm"
+                        fieldKey="housekeeping_status"
+                        ariaLabel="Statut du ménage"
                         value={t.status}
-                        onChange={async (e) => {
+                        options={[
+                          { value: 'a_nettoyer', label: 'À nettoyer' },
+                          { value: 'en_cours', label: 'En cours' },
+                          { value: 'nettoyee', label: 'Nettoyée' },
+                          { value: 'a_controler', label: 'À contrôler' },
+                          { value: 'validee', label: 'Validée (Unité prête)' },
+                        ]}
+                        onChange={async (val) => {
                           await apiFetch(`/api/admin/housekeeping/${t.id}`, {
                             method: 'PATCH',
-                            body: JSON.stringify({ status: e.target.value }),
+                            body: JSON.stringify({ status: val }),
                           });
                           load();
                         }}
-                        className="rounded border border-stone-300 dark:border-zinc-700 bg-transparent px-2 py-1"
-                      >
-                        <option value="a_nettoyer">À nettoyer</option>
-                        <option value="en_cours">En cours</option>
-                        <option value="nettoyee">Nettoyée</option>
-                        <option value="a_controler">À contrôler</option>
-                        <option value="validee">Validée (Unité prête)</option>
-                      </select>
+                      />
                     </td>
                   </tr>
                 ))}
@@ -250,15 +287,14 @@ export function OperationsView({ module }: { module: OperationsModule }) {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <div>
                 <label className="block text-stone-500 mb-1">Hébergement concerné</label>
-                <select
-                  value={ticketForm.unitId}
-                  onChange={(e) => setTicketForm({ ...ticketForm, unitId: Number(e.target.value) })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-2"
-                >
-                  {units.map((u) => (
-                    <option key={u.id} value={u.id}>{u.code} · {u.name}</option>
-                  ))}
-                </select>
+                <ComboSelect
+                  size="sm"
+                  allowCreate={false}
+                  value={String(ticketForm.unitId)}
+                  options={unitOptions}
+                  onChange={(val) => setTicketForm({ ...ticketForm, unitId: Number(val) || 1 })}
+                  placeholder="Choisir une unité..."
+                />
               </div>
               <div>
                 <label className="block text-stone-500 mb-1">Titre de la panne</label>
@@ -284,16 +320,18 @@ export function OperationsView({ module }: { module: OperationsModule }) {
               </div>
               <div>
                 <label className="block text-stone-500 mb-1">Niveau de priorité</label>
-                <select
+                <ComboSelect
+                  size="sm"
+                  fieldKey="maintenance_priority"
                   value={ticketForm.priority}
-                  onChange={(e) => setTicketForm({ ...ticketForm, priority: e.target.value })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-2"
-                >
-                  <option value="basse">Priorité basse</option>
-                  <option value="moyenne">Priorité moyenne</option>
-                  <option value="haute">Priorité haute</option>
-                  <option value="urgente">Urgente</option>
-                </select>
+                  onChange={(val) => setTicketForm({ ...ticketForm, priority: val })}
+                  options={[
+                    { value: 'basse', label: 'Priorité basse' },
+                    { value: 'moyenne', label: 'Priorité moyenne' },
+                    { value: 'haute', label: 'Priorité haute' },
+                    { value: 'urgente', label: 'Urgente' },
+                  ]}
+                />
               </div>
             </div>
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -345,24 +383,26 @@ export function OperationsView({ module }: { module: OperationsModule }) {
                     </td>
                     <td className="px-4 py-3 uppercase font-semibold">{t.priority}</td>
                     <td className="px-4 py-3 text-right font-mono-num">${Number(t.estimatedCostUsd).toFixed(2)}</td>
-                    <td className="px-4 py-3">
-                      <select
+                    <td className="px-4 py-3 w-44">
+                      <ComboSelect
+                        size="sm"
+                        fieldKey="maintenance_status"
                         value={t.status}
-                        onChange={async (e) => {
+                        options={[
+                          { value: 'signalee', label: 'Signalée' },
+                          { value: 'en_attente', label: 'En attente' },
+                          { value: 'en_cours', label: 'En cours' },
+                          { value: 'resolue', label: 'Résolue' },
+                          { value: 'annulee', label: 'Annulée' },
+                        ]}
+                        onChange={async (val) => {
                           await apiFetch(`/api/admin/maintenance/${t.id}`, {
                             method: 'PATCH',
-                            body: JSON.stringify({ status: e.target.value }),
+                            body: JSON.stringify({ status: val }),
                           });
                           load();
                         }}
-                        className="rounded border border-stone-300 dark:border-zinc-700 bg-transparent px-2 py-1"
-                      >
-                        <option value="signalee">Signalée</option>
-                        <option value="en_attente">En attente</option>
-                        <option value="en_cours">En cours</option>
-                        <option value="resolue">Résolue</option>
-                        <option value="annulee">Annulée</option>
-                      </select>
+                      />
                     </td>
                   </tr>
                 ))}
@@ -396,17 +436,29 @@ export function OperationsView({ module }: { module: OperationsModule }) {
           >
             <div>
               <label className="block text-stone-500 mb-1">Plat / Boisson</label>
-              <select
-                value={orderForm.itemId}
-                onChange={(e) => setOrderForm({ ...orderForm, itemId: Number(e.target.value) })}
-                className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-2"
-              >
-                {restData.items.map((it) => (
-                  <option key={it.id} value={it.id}>
-                    {it.name} (${it.priceUsd})
-                  </option>
-                ))}
-              </select>
+              <ComboSelect
+                size="sm"
+                value={String(orderForm.itemId || '')}
+                options={restItemOptions}
+                placeholder="Choisir ou saisir un plat..."
+                onCreateOption={async (typedName) => {
+                  const created = await apiFetch<RestaurantItem>('/api/admin/restaurant/items', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      propertyId: orderForm.propertyId,
+                      name: typedName,
+                      category: 'plat',
+                      priceUsd: '20',
+                      description: 'Ajout rapide depuis la prise de commande',
+                    }),
+                  });
+                  setRestData((prev) => ({ ...prev, items: [...prev.items, created] }));
+                  setOrderForm((f) => ({ ...f, itemId: created.id }));
+                  setFeedback(`Plat « ${created.name} » enregistré dans la carte restaurant.`);
+                  return { value: String(created.id), label: `${created.name} ($${created.priceUsd})` };
+                }}
+                onChange={(val) => setOrderForm({ ...orderForm, itemId: Number(val) || 0 })}
+              />
             </div>
             <div>
               <label className="block text-stone-500 mb-1">Quantité</label>
@@ -420,32 +472,27 @@ export function OperationsView({ module }: { module: OperationsModule }) {
             </div>
             <div>
               <label className="block text-stone-500 mb-1">Facturer sur séjour client</label>
-              <select
+              <ComboSelect
+                size="sm"
+                allowCreate={false}
                 value={orderForm.reservationId}
-                onChange={(e) => setOrderForm({ ...orderForm, reservationId: e.target.value })}
-                className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-2"
-              >
-                <option value="">Addition directe restaurant</option>
-                {reservations
-                  .filter((r) => r.status === 'check_in' || r.status === 'confirmee')
-                  .map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.reference} — {r.guestName}
-                    </option>
-                  ))}
-              </select>
+                options={activeStayOptions}
+                onChange={(val) => setOrderForm({ ...orderForm, reservationId: val })}
+              />
             </div>
             <div>
               <label className="block text-stone-500 mb-1">Type service</label>
-              <select
+              <ComboSelect
+                size="sm"
+                fieldKey="restaurant_order_type"
                 value={orderForm.orderType}
-                onChange={(e) => setOrderForm({ ...orderForm, orderType: e.target.value })}
-                className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-2"
-              >
-                <option value="room_service">Room Service</option>
-                <option value="sur_place">Sur place (Salle)</option>
-                <option value="a_emporter">À emporter</option>
-              </select>
+                onChange={(val) => setOrderForm({ ...orderForm, orderType: val })}
+                options={[
+                  { value: 'room_service', label: 'Room Service' },
+                  { value: 'sur_place', label: 'Sur place (Salle)' },
+                  { value: 'a_emporter', label: 'À emporter' },
+                ]}
+              />
             </div>
             <button type="submit" className="rounded-lg bg-amber-700 text-white py-2 font-semibold">
               Envoyer en cuisine
@@ -472,23 +519,25 @@ export function OperationsView({ module }: { module: OperationsModule }) {
                     </td>
                     <td className="px-4 py-3">{ord.chargeToRoom ? 'Note de chambre' : 'Caisse Restaurant'}</td>
                     <td className="px-4 py-3 text-right font-mono-num font-semibold">${Number(ord.totalUsd).toFixed(2)}</td>
-                    <td className="px-4 py-3">
-                      <select
+                    <td className="px-4 py-3 w-44">
+                      <ComboSelect
+                        size="sm"
+                        fieldKey="restaurant_order_status"
                         value={ord.status}
-                        onChange={async (e) => {
+                        options={[
+                          { value: 'en_cuisine', label: 'En cuisine' },
+                          { value: 'pret', label: 'Prêt' },
+                          { value: 'servi', label: 'Servi' },
+                          { value: 'facture', label: 'Facturé' },
+                        ]}
+                        onChange={async (val) => {
                           await apiFetch(`/api/admin/restaurant/orders/${ord.id}`, {
                             method: 'PATCH',
-                            body: JSON.stringify({ status: e.target.value }),
+                            body: JSON.stringify({ status: val }),
                           });
                           load();
                         }}
-                        className="rounded border border-stone-300 dark:border-zinc-700 bg-transparent px-2 py-1"
-                      >
-                        <option value="en_cuisine">En cuisine</option>
-                        <option value="pret">Prêt</option>
-                        <option value="servi">Servi</option>
-                        <option value="facture">Facturé</option>
-                      </select>
+                      />
                     </td>
                   </tr>
                 ))}
@@ -511,27 +560,45 @@ export function OperationsView({ module }: { module: OperationsModule }) {
           >
             <div>
               <label className="block text-stone-500 mb-1">Article</label>
-              <select
-                value={stockMove.stockItemId}
-                onChange={(e) => setStockMove({ ...stockMove, stockItemId: Number(e.target.value) })}
-                className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-2"
-              >
-                {stockData.items.map((it) => (
-                  <option key={it.id} value={it.id}>{it.name} (Stock: {it.quantity})</option>
-                ))}
-              </select>
+              <ComboSelect
+                size="sm"
+                value={String(stockMove.stockItemId || '')}
+                options={stockItemOptions}
+                placeholder="Choisir ou saisir un article..."
+                onCreateOption={async (typedName) => {
+                  const created = await apiFetch<StockItem>('/api/admin/stocks/items', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      propertyId: properties[0]?.id || 1,
+                      name: typedName,
+                      category: 'Fournitures',
+                      unitOfMeasure: 'Unité',
+                      quantity: 0,
+                      minThreshold: 5,
+                      unitCostUsd: 0,
+                    }),
+                  });
+                  setStockData((prev) => ({ ...prev, items: [...prev.items, created] }));
+                  setStockMove((m) => ({ ...m, stockItemId: created.id }));
+                  setFeedback(`Article « ${created.name} » (${created.sku}) ajouté à la base des stocks.`);
+                  return { value: String(created.id), label: `${created.name} (Stock: ${created.quantity})` };
+                }}
+                onChange={(val) => setStockMove({ ...stockMove, stockItemId: Number(val) || 0 })}
+              />
             </div>
             <div>
               <label className="block text-stone-500 mb-1">Opération</label>
-              <select
+              <ComboSelect
+                size="sm"
+                fieldKey="stock_movement_type"
                 value={stockMove.movementType}
-                onChange={(e) => setStockMove({ ...stockMove, movementType: e.target.value })}
-                className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2.5 py-2"
-              >
-                <option value="entree">Entrée (Réception)</option>
-                <option value="sortie">Sortie (Consommation)</option>
-                <option value="perte">Perte / Périmé</option>
-              </select>
+                onChange={(val) => setStockMove({ ...stockMove, movementType: val })}
+                options={[
+                  { value: 'entree', label: 'Entrée (Réception)' },
+                  { value: 'sortie', label: 'Sortie (Consommation)' },
+                  { value: 'perte', label: 'Perte / Périmé' },
+                ]}
+              />
             </div>
             <div>
               <label className="block text-stone-500 mb-1">Quantité</label>
@@ -545,12 +612,18 @@ export function OperationsView({ module }: { module: OperationsModule }) {
             </div>
             <div>
               <label className="block text-stone-500 mb-1">Motif</label>
-              <input
-                type="text"
-                placeholder="Bon de livraison / Service..."
+              <ComboSelect
+                size="sm"
+                fieldKey="stock_movement_motif"
                 value={stockMove.notes}
-                onChange={(e) => setStockMove({ ...stockMove, notes: e.target.value })}
-                className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-transparent px-2.5 py-2"
+                onChange={(val) => setStockMove({ ...stockMove, notes: val })}
+                options={[
+                  { value: 'Réception fournisseur', label: 'Réception fournisseur' },
+                  { value: 'Approvisionnement étages', label: 'Approvisionnement étages' },
+                  { value: 'Bon de livraison cuisine', label: 'Bon de livraison cuisine' },
+                  { value: 'Ajustement inventaire', label: 'Ajustement inventaire' },
+                ]}
+                placeholder="Bon de livraison / Service..."
               />
             </div>
             <button type="submit" className="rounded-lg bg-amber-700 text-white py-2 font-semibold">

@@ -129,6 +129,8 @@ export async function exportInvoicePdf(
   invoice: {
     invoiceNumber: string;
     clientName: string;
+    motif?: string | null;
+    staysCount?: number | null;
     createdAt: string;
     subtotalUsd: string;
     discountUsd: string;
@@ -173,8 +175,14 @@ export async function exportInvoicePdf(
   doc.setFontSize(10);
   doc.text(`Client : ${invoice.clientName}`, 18, 57);
   doc.text(`Date : ${new Date(invoice.createdAt).toLocaleDateString('fr-FR')}`, 140, 57);
+  if (invoice.motif) {
+    doc.text(`Motif : ${invoice.motif}`, 18, 63);
+  }
+  if (invoice.staysCount) {
+    doc.text(`Séjour(s) : ${invoice.staysCount}`, 140, 63);
+  }
 
-  let y = 71;
+  let y = invoice.motif || invoice.staysCount ? 75 : 71;
   doc.setFillColor(24, 24, 27);
   doc.rect(18, y - 6, 174, 8, 'F');
   doc.setTextColor(255, 255, 255);

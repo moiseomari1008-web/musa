@@ -132,8 +132,18 @@ export interface Invoice {
   currency: string;
   exchangeRate: string;
   status: string;
+  motif?: string | null;
+  staysCount?: number | null;
+  notes?: string | null;
   items: Array<{ label: string; qty: number; unitPriceUsd: number; totalUsd: number }>;
   createdAt: string;
+}
+
+export interface CustomFieldOption {
+  id: number;
+  fieldKey: string;
+  label: string;
+  value: string;
 }
 
 export interface Payment {

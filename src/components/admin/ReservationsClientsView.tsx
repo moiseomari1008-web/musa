@@ -3,6 +3,7 @@ import { Calendar as CalendarIcon, Download, Plus, Search } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { exportToExcel } from '../../lib/exportUtils.ts';
 import type { Client, Property, Reservation, Unit } from '../../types/musa.ts';
+import { ComboSelect } from '../ComboSelect.tsx';
 
 export function ReservationsClientsView({ mode }: { mode: 'reservations' | 'clients' }) {
   const { apiFetch } = useAuth();
@@ -433,17 +434,16 @@ export function ReservationsClientsView({ mode }: { mode: 'reservations' | 'clie
               <label className="block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1">
                 Hébergement (Chambre / Appartement)
               </label>
-              <select
-                value={resForm.unitId}
-                onChange={(e) => setResForm({ ...resForm, unitId: Number(e.target.value) })}
-                className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-              >
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.code} — {u.name} (${u.priceNightUsd}/nuit)
-                  </option>
-                ))}
-              </select>
+              <ComboSelect
+                allowCreate={false}
+                value={String(resForm.unitId)}
+                options={units.map((u) => ({
+                  value: String(u.id),
+                  label: `${u.code} — ${u.name} ($${u.priceNightUsd}/nuit)`,
+                }))}
+                onChange={(val) => setResForm({ ...resForm, unitId: Number(val) || 0 })}
+                placeholder="Sélectionner un hébergement..."
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -473,15 +473,34 @@ export function ReservationsClientsView({ mode }: { mode: 'reservations' | 'clie
             </div>
             <div>
               <label className="block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1">
-                Nom complet du client
+                Nom complet du client (existant ou nouveau)
               </label>
-              <input
-                type="text"
+              <ComboSelect
                 required
-                placeholder="Ex: Jean-Luc Kabongo"
                 value={resForm.guestName}
-                onChange={(e) => setResForm({ ...resForm, guestName: e.target.value })}
-                className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm"
+                options={clients.map((c) => ({
+                  value: c.fullName,
+                  label: c.fullName,
+                  sublabel: `${c.phone} · ${c.email}`,
+                }))}
+                placeholder="Ex: Jean-Luc Kabongo"
+                onCreateOption={(typedName) => {
+                  setResForm((prev) => ({ ...prev, guestName: typedName }));
+                  return { value: typedName, label: typedName };
+                }}
+                onChange={(val, opt) => {
+                  const matched = clients.find((c) => c.fullName === val);
+                  if (matched) {
+                    setResForm((prev) => ({
+                      ...prev,
+                      guestName: matched.fullName,
+                      guestEmail: matched.email,
+                      guestPhone: matched.phone,
+                    }));
+                  } else {
+                    setResForm((prev) => ({ ...prev, guestName: opt?.label || val }));
+                  }
+                }}
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -517,14 +536,15 @@ export function ReservationsClientsView({ mode }: { mode: 'reservations' | 'clie
                 <label className="block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1">
                   Type de réservation
                 </label>
-                <select
+                <ComboSelect
+                  fieldKey="booking_type"
                   value={resForm.bookingType}
-                  onChange={(e) => setResForm({ ...resForm, bookingType: e.target.value })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  <option value="individuelle">Individuelle</option>
-                  <option value="groupe">Groupe</option>
-                </select>
+                  onChange={(val) => setResForm({ ...resForm, bookingType: val })}
+                  options={[
+                    { value: 'individuelle', label: 'Individuelle' },
+                    { value: 'groupe', label: 'Groupe' },
+                  ]}
+                />
               </div>
               <div>
                 <label className="block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1">
@@ -604,15 +624,16 @@ export function ReservationsClientsView({ mode }: { mode: 'reservations' | 'clie
                 <label className="block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1">
                   Classification client
                 </label>
-                <select
+                <ComboSelect
+                  fieldKey="client_classification"
                   value={clientForm.classification}
-                  onChange={(e) => setClientForm({ ...clientForm, classification: e.target.value })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  <option value="standard">Standard</option>
-                  <option value="fidele">Client Fidèle</option>
-                  <option value="vip">Client VIP</option>
-                </select>
+                  onChange={(val) => setClientForm({ ...clientForm, classification: val })}
+                  options={[
+                    { value: 'standard', label: 'Standard' },
+                    { value: 'fidele', label: 'Client Fidèle' },
+                    { value: 'vip', label: 'Client VIP' },
+                  ]}
+                />
               </div>
               <div>
                 <label className="block text-xs font-medium text-stone-600 dark:text-zinc-400 mb-1">

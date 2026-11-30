@@ -12,6 +12,7 @@ import type {
 } from '../../types/musa.ts';
 import { isVideoMedia, MediaPickerField } from './MediaPickerField.tsx';
 import { computeNextTableNumber, computeNextUnitCode } from '../../lib/codeGenerator.ts';
+import { ComboSelect } from '../ComboSelect.tsx';
 
 type CatalogTab = 'units' | 'properties' | 'restaurant' | 'galerie' | 'promotions';
 
@@ -435,22 +436,21 @@ export function PublicationsCatalogView() {
                   />
                 </div>
               </div>
-              <div>
+              <div className="min-w-[230px]">
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">
                   Filtrer par établissement
                 </label>
-                <select
+                <ComboSelect
+                  size="sm"
+                  allowCreate={false}
                   value={unitPropertyFilter}
-                  onChange={(e) => setUnitPropertyFilter(e.target.value)}
-                  className="rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-xs"
-                >
-                  <option value="all">Tous les établissements</option>
-                  {properties.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setUnitPropertyFilter(val)}
+                  placeholder="Choisir un établissement..."
+                  options={[
+                    { value: 'all', label: 'Tous les établissements' },
+                    ...properties.map((p) => ({ value: String(p.id), label: p.name })),
+                  ]}
+                />
               </div>
             </div>
 
@@ -1045,31 +1045,35 @@ export function PublicationsCatalogView() {
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">
                   Catégorie affichée
                 </label>
-                <select
+                <ComboSelect
+                  fieldKey="publication_category"
                   value={pubForm.category}
-                  onChange={(e) => setPubForm({ ...pubForm, category: e.target.value })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  <option value="hotel">Hôtel</option>
-                  <option value="appartement">Appartement</option>
-                  <option value="chambre">Chambre</option>
-                  <option value="restaurant">Restaurant</option>
-                  <option value="service">Service</option>
-                  <option value="video">Vidéo</option>
-                </select>
+                  onChange={(val) => setPubForm({ ...pubForm, category: val })}
+                  placeholder="Sélectionner ou saisir..."
+                  options={[
+                    { value: 'hotel', label: 'Hôtel' },
+                    { value: 'appartement', label: 'Appartement' },
+                    { value: 'chambre', label: 'Chambre' },
+                    { value: 'restaurant', label: 'Restaurant' },
+                    { value: 'service', label: 'Service' },
+                    { value: 'video', label: 'Vidéo' },
+                  ]}
+                />
               </div>
               <div>
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">
                   Type de média
                 </label>
-                <select
+                <ComboSelect
+                  allowCreate={false}
                   value={pubForm.mediaType}
-                  onChange={(e) => setPubForm({ ...pubForm, mediaType: e.target.value as 'image' | 'video' })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  <option value="image">Photo</option>
-                  <option value="video">Vidéo</option>
-                </select>
+                  onChange={(val) => setPubForm({ ...pubForm, mediaType: val as 'image' | 'video' })}
+                  placeholder="Photo ou Vidéo..."
+                  options={[
+                    { value: 'image', label: 'Photo' },
+                    { value: 'video', label: 'Vidéo' },
+                  ]}
+                />
               </div>
               <div>
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">
@@ -1499,26 +1503,23 @@ export function PublicationsCatalogView() {
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">
                   Établissement de rattachement
                 </label>
-                <select
-                  value={unitForm.propertyId}
-                  onChange={(e) => setUnitForm({ ...unitForm, propertyId: Number(e.target.value) })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  {properties.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                <ComboSelect
+                  allowCreate={false}
+                  value={String(unitForm.propertyId)}
+                  onChange={(val) => setUnitForm({ ...unitForm, propertyId: Number(val) })}
+                  placeholder="Sélectionner un établissement..."
+                  options={properties.map((p) => ({ value: String(p.id), label: p.name }))}
+                />
               </div>
               <div>
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">
                   Type d’hébergement
                 </label>
-                <select
+                <ComboSelect
+                  fieldKey="unit_kind"
                   value={unitForm.unitKind}
-                  onChange={(e) => {
-                    const nextKind = e.target.value as Unit['unitKind'];
+                  onChange={(val) => {
+                    const nextKind = val as Unit['unitKind'];
                     setUnitForm((prev) => ({
                       ...prev,
                       unitKind: nextKind,
@@ -1530,13 +1531,14 @@ export function PublicationsCatalogView() {
                         : prev.code,
                     }));
                   }}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  <option value="chambre">Chambre</option>
-                  <option value="suite">Suite</option>
-                  <option value="appartement">Appartement</option>
-                  <option value="penthouse">Penthouse</option>
-                </select>
+                  placeholder="Sélectionner ou saisir..."
+                  options={[
+                    { value: 'chambre', label: 'Chambre' },
+                    { value: 'suite', label: 'Suite' },
+                    { value: 'appartement', label: 'Appartement' },
+                    { value: 'penthouse', label: 'Penthouse' },
+                  ]}
+                />
               </div>
             </div>
 
@@ -1697,18 +1699,20 @@ export function PublicationsCatalogView() {
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">
                   Statut opérationnel
                 </label>
-                <select
+                <ComboSelect
+                  fieldKey="unit_status"
                   value={unitForm.status}
-                  onChange={(e) => setUnitForm({ ...unitForm, status: e.target.value as Unit['status'] })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  <option value="disponible">Disponible</option>
-                  <option value="occupe">Occupé</option>
-                  <option value="reserve">Réservé</option>
-                  <option value="en_nettoyage">En nettoyage</option>
-                  <option value="en_maintenance">En maintenance</option>
-                  <option value="indisponible">Indisponible</option>
-                </select>
+                  onChange={(val) => setUnitForm({ ...unitForm, status: val as Unit['status'] })}
+                  placeholder="Sélectionner ou saisir..."
+                  options={[
+                    { value: 'disponible', label: 'Disponible' },
+                    { value: 'occupe', label: 'Occupé' },
+                    { value: 'reserve', label: 'Réservé' },
+                    { value: 'en_nettoyage', label: 'En nettoyage' },
+                    { value: 'en_maintenance', label: 'En maintenance' },
+                    { value: 'indisponible', label: 'Indisponible' },
+                  ]}
+                />
               </div>
             </div>
 
@@ -1795,15 +1799,17 @@ export function PublicationsCatalogView() {
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">
                   Type d’établissement
                 </label>
-                <select
+                <ComboSelect
+                  fieldKey="property_type"
                   value={propForm.type}
-                  onChange={(e) => setPropForm({ ...propForm, type: e.target.value })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  <option value="hotel">Hôtel</option>
-                  <option value="residence">Résidence meublée</option>
-                  <option value="appartement_immeuble">Immeuble d’appartements</option>
-                </select>
+                  onChange={(val) => setPropForm({ ...propForm, type: val })}
+                  placeholder="Sélectionner ou saisir..."
+                  options={[
+                    { value: 'hotel', label: 'Hôtel' },
+                    { value: 'residence', label: 'Résidence meublée' },
+                    { value: 'appartement_immeuble', label: 'Immeuble d’appartements' },
+                  ]}
+                />
               </div>
               <div>
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">Ville</label>
@@ -1932,32 +1938,30 @@ export function PublicationsCatalogView() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">Établissement</label>
-                <select
-                  value={dishForm.propertyId}
-                  onChange={(e) => setDishForm({ ...dishForm, propertyId: Number(e.target.value) })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  {properties.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                <ComboSelect
+                  allowCreate={false}
+                  value={String(dishForm.propertyId)}
+                  onChange={(val) => setDishForm({ ...dishForm, propertyId: Number(val) })}
+                  placeholder="Sélectionner un établissement..."
+                  options={properties.map((p) => ({ value: String(p.id), label: p.name }))}
+                />
               </div>
               <div>
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">Catégorie</label>
-                <select
+                <ComboSelect
+                  fieldKey="restaurant_item_category"
                   value={dishForm.category}
-                  onChange={(e) => setDishForm({ ...dishForm, category: e.target.value })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  <option value="entree">Entrée</option>
-                  <option value="plat">Plat principal</option>
-                  <option value="dessert">Dessert</option>
-                  <option value="boisson">Boisson & Lounge</option>
-                  <option value="room_service">Room Service</option>
-                  <option value="service">Service & Extra</option>
-                </select>
+                  onChange={(val) => setDishForm({ ...dishForm, category: val })}
+                  placeholder="Sélectionner ou saisir..."
+                  options={[
+                    { value: 'entree', label: 'Entrée' },
+                    { value: 'plat', label: 'Plat principal' },
+                    { value: 'dessert', label: 'Dessert' },
+                    { value: 'boisson', label: 'Boisson & Lounge' },
+                    { value: 'room_service', label: 'Room Service' },
+                    { value: 'service', label: 'Service & Extra' },
+                  ]}
+                />
               </div>
             </div>
 
@@ -2048,17 +2052,13 @@ export function PublicationsCatalogView() {
             </h3>
             <div>
               <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">Établissement</label>
-              <select
-                value={tableForm.propertyId}
-                onChange={(e) => setTableForm({ ...tableForm, propertyId: Number(e.target.value) })}
-                className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-              >
-                {properties.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <ComboSelect
+                allowCreate={false}
+                value={String(tableForm.propertyId)}
+                onChange={(val) => setTableForm({ ...tableForm, propertyId: Number(val) })}
+                placeholder="Sélectionner un établissement..."
+                options={properties.map((p) => ({ value: String(p.id), label: p.name }))}
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -2108,15 +2108,17 @@ export function PublicationsCatalogView() {
               </div>
               <div>
                 <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">Statut</label>
-                <select
+                <ComboSelect
+                  fieldKey="restaurant_table_status"
                   value={tableForm.status}
-                  onChange={(e) => setTableForm({ ...tableForm, status: e.target.value })}
-                  className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm"
-                >
-                  <option value="libre">Libre</option>
-                  <option value="occupee">Occupée</option>
-                  <option value="reservee">Réservée</option>
-                </select>
+                  onChange={(val) => setTableForm({ ...tableForm, status: val })}
+                  placeholder="Sélectionner ou saisir..."
+                  options={[
+                    { value: 'libre', label: 'Libre' },
+                    { value: 'occupee', label: 'Occupée' },
+                    { value: 'reservee', label: 'Réservée' },
+                  ]}
+                />
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">

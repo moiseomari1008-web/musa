@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AuthProvider } from './context/AuthContext.tsx';
+import { FieldOptionsProvider } from './context/FieldOptionsContext.tsx';
 import { ThemeProvider } from './context/ThemeContext.tsx';
 import { Preloader } from './components/Preloader.tsx';
 import { PublicSite } from './pages/PublicSite.tsx';
@@ -11,12 +12,14 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <Preloader />
-        {space === 'public' ? (
-          <PublicSite onOpenAdmin={() => setSpace('admin')} />
-        ) : (
-          <AdminApp onBackToPublic={() => setSpace('public')} />
-        )}
+        <FieldOptionsProvider>
+          <Preloader />
+          {space === 'public' ? (
+            <PublicSite onOpenAdmin={() => setSpace('admin')} />
+          ) : (
+            <AdminApp onBackToPublic={() => setSpace('public')} />
+          )}
+        </FieldOptionsProvider>
       </AuthProvider>
     </ThemeProvider>
   );

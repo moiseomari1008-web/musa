@@ -28,6 +28,7 @@ import { ParticleField } from '../components/ParticleField.tsx';
 import { WhatsAppWidget } from '../components/WhatsAppWidget.tsx';
 import { InvoicePreviewModal, type PrintableInvoiceData } from '../components/InvoicePreview.tsx';
 import { BookingModal } from './BookingModalAlias.ts';
+import { ComboSelect } from '../components/ComboSelect.tsx';
 import type {
   Promotion,
   Property,
@@ -411,32 +412,37 @@ export function PublicSite({ onOpenAdmin }: PublicSiteProps) {
                 >
                   <div>
                     <label className="block text-xs text-stone-300 mb-1">Établissement</label>
-                    <select
+                    <ComboSelect
+                      allowCreate={false}
+                      variant="dark-glass"
                       value={filterPropertyId}
-                      onChange={(e) => setFilterPropertyId(e.target.value)}
-                      className="w-full rounded-lg border border-white/15 bg-zinc-900/90 px-3 py-2 text-sm text-white"
-                    >
-                      <option value="all">Tous les établissements</option>
-                      {properties.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name.replace('MUSA APPARTE ', '')}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setFilterPropertyId(val)}
+                      placeholder="Tous les établissements"
+                      options={[
+                        { value: 'all', label: 'Tous les établissements' },
+                        ...properties.map((p) => ({
+                          value: String(p.id),
+                          label: p.name.replace('MUSA APPARTE ', ''),
+                        })),
+                      ]}
+                    />
                   </div>
                   <div>
                     <label className="block text-xs text-stone-300 mb-1">Type</label>
-                    <select
+                    <ComboSelect
+                      allowCreate={false}
+                      variant="dark-glass"
                       value={filterKind}
-                      onChange={(e) => setFilterKind(e.target.value)}
-                      className="w-full rounded-lg border border-white/15 bg-zinc-900/90 px-3 py-2 text-sm text-white"
-                    >
-                      <option value="all">Chambres & Apparts</option>
-                      <option value="chambre">Chambres</option>
-                      <option value="suite">Suites</option>
-                      <option value="appartement">Appartements</option>
-                      <option value="penthouse">Penthouses</option>
-                    </select>
+                      onChange={(val) => setFilterKind(val)}
+                      placeholder="Chambres & Apparts"
+                      options={[
+                        { value: 'all', label: 'Chambres & Apparts' },
+                        { value: 'chambre', label: 'Chambres' },
+                        { value: 'suite', label: 'Suites' },
+                        { value: 'appartement', label: 'Appartements' },
+                        { value: 'penthouse', label: 'Penthouses' },
+                      ]}
+                    />
                   </div>
                   <div>
                     <label className="block text-xs text-stone-300 mb-1">Arrivée</label>
@@ -828,22 +834,20 @@ export function PublicSite({ onOpenAdmin }: PublicSiteProps) {
                 </h1>
               </div>
               <div className="flex flex-wrap items-end gap-3">
-                <div>
+                <div className="min-w-[240px]">
                   <label className="block text-xs font-medium text-stone-500 dark:text-zinc-400 mb-1">
                     Filtrer par établissement
                   </label>
-                  <select
+                  <ComboSelect
+                    allowCreate={false}
                     value={filterPropertyId}
-                    onChange={(e) => setFilterPropertyId(e.target.value)}
-                    className="rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm"
-                  >
-                    <option value="all">Tous les établissements</option>
-                    {properties.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFilterPropertyId(val)}
+                    placeholder="Tous les établissements"
+                    options={[
+                      { value: 'all', label: 'Tous les établissements' },
+                      ...properties.map((p) => ({ value: String(p.id), label: p.name })),
+                    ]}
+                  />
                 </div>
                 {availableIds !== null && (
                   <button

@@ -10,6 +10,7 @@ import type {
 } from '../../types/musa.ts';
 import { PublicationsCatalogView } from './PublicationsCatalogView.tsx';
 import { ReportPrintPreviewModal, type PrintableReportData } from '../InvoicePreview.tsx';
+import { ComboSelect } from '../ComboSelect.tsx';
 
 type GovernanceModule = 'publications' | 'reports' | 'audit' | 'users' | 'backups' | 'settings';
 
@@ -448,17 +449,13 @@ export function GovernanceView({ module }: { module: GovernanceModule }) {
               <label className="block text-stone-600 dark:text-zinc-400 font-medium mb-1">
                 Rôle & permissions d’accès
               </label>
-              <select
+              <ComboSelect
+                size="sm"
+                allowCreate={false}
                 value={newUser.role}
-                onChange={(e) => setNewUser({ ...newUser, role: e.target.value as UserRole })}
-                className="w-full rounded-lg border border-stone-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2"
-              >
-                {Object.entries(ROLE_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+                options={Object.entries(ROLE_LABELS).map(([k, label]) => ({ value: k, label }))}
+                onChange={(val) => setNewUser({ ...newUser, role: val as UserRole })}
+              />
             </div>
             <button
               type="submit"
@@ -487,25 +484,21 @@ export function GovernanceView({ module }: { module: GovernanceModule }) {
                       <div className="font-semibold">{u.fullName}</div>
                       <div className="text-stone-500">{u.email}</div>
                     </td>
-                    <td className="px-4 py-3">
-                      <select
-                        aria-label={`Rôle de ${u.fullName}`}
+                    <td className="px-4 py-3 w-56">
+                      <ComboSelect
+                        size="sm"
+                        allowCreate={false}
+                        ariaLabel={`Rôle de ${u.fullName}`}
                         value={u.role}
-                        onChange={async (e) => {
+                        options={Object.entries(ROLE_LABELS).map(([k, label]) => ({ value: k, label }))}
+                        onChange={async (val) => {
                           await apiFetch(`/api/admin/users/${u.id}`, {
                             method: 'PATCH',
-                            body: JSON.stringify({ role: e.target.value }),
+                            body: JSON.stringify({ role: val }),
                           });
                           load();
                         }}
-                        className="rounded border border-stone-300 dark:border-zinc-700 bg-transparent px-2 py-1"
-                      >
-                        {Object.entries(ROLE_LABELS).map(([k, label]) => (
-                          <option key={k} value={k}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </td>
                     <td className="px-4 py-3 text-stone-500">
                       {u.uid.startsWith('pending-') ? 'En attente 1ère connexion' : 'Connecté Google'}
